@@ -163,6 +163,11 @@ local function move(axis, shouldInspect)
 end
 
 local function moveToColumn(row, col)
+  local shouldWrite = true
+  if col == nil then
+    col = 0
+    shouldWrite = false
+  end
   local x = readProperty 'prop/pos_x'
   local offset = 0
   if row % 2 == 1 then offset = 1 end
@@ -175,7 +180,7 @@ local function moveToColumn(row, col)
       move('-x', false)
     end
   end
-  writeProperty('prop/col', col)
+  if shouldWrite then writeProperty('prop/col', col) end
 end
 
 local function moveToRow(row)
@@ -275,7 +280,7 @@ local function main()
         s = readProperty 'prop/state'
       end
       if s == 6 then
-        if j % 3 == 0 or i == MAX_ROWS and j == MAX_COLS then moveToColumn(i, 0) end
+        if j % 3 == 0 or i == MAX_ROWS and j == MAX_COLS then moveToColumn(i) end
         writeProperty('prop/state', 7)
         s = readProperty 'prop/state'
       end
