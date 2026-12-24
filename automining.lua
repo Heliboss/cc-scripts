@@ -280,12 +280,12 @@ local function main()
         s = readProperty 'prop/state'
       end
       if s == 6 then
-        if j % 3 == 0 or i == MAX_ROWS and j == MAX_COLS then moveToColumn(i) end
+        if j % 3 == 0 or j == MAX_COLS then moveToColumn(i) end
         writeProperty('prop/state', 7)
         s = readProperty 'prop/state'
       end
       if s == 7 then
-        if j % 3 == 0 or i == MAX_ROWS and j == MAX_COLS then
+        if j % 3 == 0 or j == MAX_COLS then
           moveToRow(-i - 1)
           refuel()
         end
