@@ -28,6 +28,7 @@
               yt-dlp
               imagemagick
               ffmpeg
+              gcc
             ];
           };
         }
