@@ -18,20 +18,23 @@ local function playVideo()
     return
   else
     start = os.epoch()
+    monitor.setTextScale(0.5)
+    local size = { monitor.getSize() }
     local i = 0
+    local j = 0
     while true do
-      monitor.setTextScale(0.5)
-      local size = { monitor.getSize() }
-      if i % size[2] == 0 then
-        local expectedFrame = (os.epoch() - start) / msps * 1000 / 50
-        if expectedFrame < i / size[2] then sleep(0.05) end
+      if i == size[2] then
+        local expectedFrame = (os.epoch() - start) * 20
+        if expectedFrame < j * msps then sleep(0.05) end
         monitor.clear()
+        i = 0
+        j = j + 1
       end
       local line = video.readLine()
       if line == nil then
         return
       else
-        monitor.setCursorPos(1, i % size[2] + 1)
+        monitor.setCursorPos(1, i + 1)
         monitor.blit(line, line, line)
         i = i + 1
       end
