@@ -1,13 +1,13 @@
 #!/bin/sh
 set -e
-height=81
 width=164
+height=81
 video=$1
 cwd=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}" )" && pwd)
+mkdir -p $cwd/temp
 if [ ! -f $video ]; then
-  mkdir -p $cwd/temp
-  yt-dlp $video -t mp4 -o $cwd/temp/video.mp4
-  video=$cwd/temp/video.mp4
+  yt-dlp $video -t mkv -o $cwd/temp/video.mkv
+  video=$cwd/temp/video.mkv
 fi
 c1="F0F0F0"
 c2="F2B233"
@@ -45,47 +45,34 @@ magick -size 16x16 xc:black \
   $cwd/temp/palette.png
 ffmpeg -i $video -i $cwd/temp/palette.png -filter_complex \
   "[0:v]fps=20,scale=$width:$height:flags=neighbor[scaled]; \
-  [scaled][1:v]paletteuse=dither=none[out]" \
-  -map "[out]" -f rawvideo -pix_fmt rgb24 $cwd/temp/output.rgb
-byteperframe=$(( $height * $width * 3 ))
-totalframes=$(( $(stat -c%s $cwd/temp/output.rgb) / $byteperframe))
+  [scaled][1:v]paletteuse=dither=none[out]" -y \
+  -map "[out]" -f rawvideo -pix_fmt rgb24 $cwd/temp/video.rgb
 mkdir -p $cwd/output
-for (( i=0; i < totalframes; i++ )); do
-  exec 3> $cwd/output/frame_$i.lua
-  echo -ne "\rFrame: $(( i + 1 ))/$totalframes" >&2
-  printf "local frame = {}\n" >&3
-  printf "frame.blits = {" >&3
-  j=0
-  while read -r line; do
-    if (( j % width == 0 && j < byteperframe / 3 )); then
-      printf "\"" >&3
-    fi
-    case "${line^^}" in
-      "$c1")  printf "0" >&3 ;;
-      "$c2")  printf "1" >&3 ;;
-      "$c3")  printf "2" >&3 ;;
-      "$c4")  printf "3" >&3 ;;
-      "$c5")  printf "4" >&3 ;;
-      "$c6")  printf "5" >&3 ;;
-      "$c7")  printf "6" >&3 ;;
-      "$c8")  printf "7" >&3 ;;
-      "$c9")  printf "8" >&3 ;;
-      "$c10") printf "9" >&3 ;;
-      "$c11") printf "a" >&3 ;;
-      "$c12") printf "b" >&3 ;;
-      "$c13") printf "c" >&3 ;;
-      "$c14") printf "d" >&3 ;;
-      "$c15") printf "e" >&3 ;;
-      "$c16") printf "f" >&3 ;;
-    esac
-    if (( (j + 1) % width == 0 )); then
-      printf "\"," >&3
-    fi
-    (( ++j ))
-  done < <(od -An -vt x1 -j $(( byteperframe * i )) -N $byteperframe \
-    $cwd/temp/output.rgb | tr -d ' \n' | fold -w6 | sed '$a\\')
-  printf "}\n" >&3
-  printf "return frame" >&3
-  exec 3>&-
-done
+ffmpeg -i $video -vn -ac 1 -c:a dfpwm $cwd/output/audio.dfpwm -ar 48k
+i=1
+while read -r line; do
+  case "${line^^}" in
+    "$c1")  echo -n "0" ;;
+    "$c2")  echo -n "1" ;;
+    "$c3")  echo -n "2" ;;
+    "$c4")  echo -n "3" ;;
+    "$c5")  echo -n "4" ;;
+    "$c6")  echo -n "5" ;;
+    "$c7")  echo -n "6" ;;
+    "$c8")  echo -n "7" ;;
+    "$c9")  echo -n "8" ;;
+    "$c10") echo -n "9" ;;
+    "$c11") echo -n "a" ;;
+    "$c12") echo -n "b" ;;
+    "$c13") echo -n "c" ;;
+    "$c14") echo -n "d" ;;
+    "$c15") echo -n "e" ;;
+    "$c16") echo -n "f" ;;
+  esac
+  if (( i % width == 0 )); then
+    echo ""
+  fi
+  (( ++i ))
+done < <(dd if=$cwd/temp/video.rgb status=progress \
+  | od -An -vt x1 -w3 | tr -d ' ') > $cwd/output/video.blit
 rm -r $cwd/temp
