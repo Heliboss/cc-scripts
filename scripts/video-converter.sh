@@ -48,31 +48,25 @@ ffmpeg -i $video -i $cwd/temp/palette.png -filter_complex \
   [scaled][1:v]paletteuse=dither=none[out]" -y \
   -map "[out]" -f rawvideo -pix_fmt rgb24 $cwd/temp/video.rgb
 mkdir -p $cwd/output
-ffmpeg -i $video -vn -ac 1 -c:a dfpwm $cwd/output/audio.dfpwm -ar 48k
-i=1
+ffmpeg -i $video -vn -ac 1 -c:a dfpwm $cwd/output/audio.dfpwm -ar 48k -y
+declare -A lut=(
+  ["${c1:0:2} ${c1:2:2} ${c1:4:2}"]=0  ["${c2:0:2} ${c2:2:2} ${c2:4:2}"]=1
+  ["${c3:0:2} ${c3:2:2} ${c3:4:2}"]=2  ["${c4:0:2} ${c4:2:2} ${c4:4:2}"]=3
+  ["${c5:0:2} ${c5:2:2} ${c5:4:2}"]=4  ["${c6:0:2} ${c6:2:2} ${c6:4:2}"]=5
+  ["${c7:0:2} ${c7:2:2} ${c7:4:2}"]=6  ["${c8:0:2} ${c8:2:2} ${c8:4:2}"]=7
+  ["${c9:0:2} ${c9:2:2} ${c9:4:2}"]=8  ["${c10:0:2} ${c10:2:2} ${c10:4:2}"]=9
+  ["${c11:0:2} ${c11:2:2} ${c11:4:2}"]=a ["${c12:0:2} ${c12:2:2} ${c12:4:2}"]=b
+  ["${c13:0:2} ${c13:2:2} ${c13:4:2}"]=c ["${c14:0:2} ${c14:2:2} ${c14:4:2}"]=d
+  ["${c15:0:2} ${c15:2:2} ${c15:4:2}"]=e ["${c16:0:2} ${c16:2:2} ${c16:4:2}"]=f
+)
+b=""
+i=0
 while read -r line; do
-  case "${line^^}" in
-    "$c1")  echo -n "0" ;;
-    "$c2")  echo -n "1" ;;
-    "$c3")  echo -n "2" ;;
-    "$c4")  echo -n "3" ;;
-    "$c5")  echo -n "4" ;;
-    "$c6")  echo -n "5" ;;
-    "$c7")  echo -n "6" ;;
-    "$c8")  echo -n "7" ;;
-    "$c9")  echo -n "8" ;;
-    "$c10") echo -n "9" ;;
-    "$c11") echo -n "a" ;;
-    "$c12") echo -n "b" ;;
-    "$c13") echo -n "c" ;;
-    "$c14") echo -n "d" ;;
-    "$c15") echo -n "e" ;;
-    "$c16") echo -n "f" ;;
-  esac
-  if (( i % width == 0 )); then
-    echo ""
+  b+=${lut[${line^^}]}
+  if (( ++i == width )); then
+    echo $b
+    b=""
+    i=0
   fi
-  (( ++i ))
-done < <(dd if=$cwd/temp/video.rgb status=progress \
-  | od -An -vt x1 -w3 | tr -d ' ') > $cwd/output/video.blit
+done < <(od -An -vt x1 -w3 $cwd/temp/video.rgb) > $cwd/output/video.blit
 rm -r $cwd/temp
