@@ -8,4 +8,4 @@ Mines down from `STARTING_Y` to `TARGET_Y` and starts branch mining in a square 
 
 ## videoplayer.lua
 
-Plays videos converted using `scripts/video-converter.sh`. Capped at 20 FPS because `sleep(0.05)` is the shortest delay possible.
+Plays videos converted using `scripts/video-converter.sh`. Capped at 20 FPS because `sleep(0.05)` is the shortest delay possible. Videos have 16 colors maximum due to limits imposed by CC: Tweaked.
