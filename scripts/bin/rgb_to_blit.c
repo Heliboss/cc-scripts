@@ -8,6 +8,7 @@ int main(void) {
   fgetc(p);
   fgetc(p);
   fgetc(p);
+  fgetc(p);
   for (int i = 0; i < 16; i++) {
     unsigned int r, g, b;
     r = fgetc(p);
