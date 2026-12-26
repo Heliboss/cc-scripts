@@ -6,6 +6,8 @@ int main(void) {
   FILE *p = fopen("output/palette.color", "r");
   char line[8];
   int j = 0;
+  fgets(line, sizeof(line), p);
+  fgets(line, sizeof(line), p);
   while (fgets(line, sizeof(line), p) != NULL) {
     unsigned int r, g, b;
     sscanf(line, "%2x%2x%2x", &r, &g, &b);

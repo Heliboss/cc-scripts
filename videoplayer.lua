@@ -6,13 +6,16 @@ local speaker = peripheral.find 'speaker'
 local videoFile = 'video.blit'
 local audioFile = 'audio.dfpwm'
 local colorFile = 'palette.color'
-if fs.exists(videoFile) then
-  Video = io.open(videoFile, 'rb')
-  Stream = Video:read '*all'
-  Video:close()
-end
 if fs.exists(audioFile) then Audio = io.lines(audioFile, 16 * 1024) end
-if fs.exists(colorFile) then Colors = io.lines(colorFile) end
+if fs.exists(colorFile) then
+  local file = fs.open(colorFile, 'r')
+  Width = tonumber(file.readLine())
+  Width_2 = Width / 2
+  Height = tonumber(file.readLine())
+  file.close()
+  Colors = io.lines(colorFile)
+  if fs.exists(videoFile) then Video = io.lines(videoFile, Width_2) end
+end
 
 -- testing how long one second is in Minecraft ms
 local msps = os.epoch()
@@ -32,37 +35,37 @@ end
 local function applyPalette()
   local i = 1
   for c in Colors do
-    if i == 1 then
+    if i == 3 then
       monitor.setPaletteColor(colors.white, tonumber('0x' .. c))
-    elseif i == 2 then
-      monitor.setPaletteColor(colors.orange, tonumber('0x' .. c))
-    elseif i == 3 then
-      monitor.setPaletteColor(colors.magenta, tonumber('0x' .. c))
     elseif i == 4 then
-      monitor.setPaletteColor(colors.lightBlue, tonumber('0x' .. c))
+      monitor.setPaletteColor(colors.orange, tonumber('0x' .. c))
     elseif i == 5 then
-      monitor.setPaletteColor(colors.yellow, tonumber('0x' .. c))
+      monitor.setPaletteColor(colors.magenta, tonumber('0x' .. c))
     elseif i == 6 then
-      monitor.setPaletteColor(colors.lime, tonumber('0x' .. c))
+      monitor.setPaletteColor(colors.lightBlue, tonumber('0x' .. c))
     elseif i == 7 then
-      monitor.setPaletteColor(colors.pink, tonumber('0x' .. c))
+      monitor.setPaletteColor(colors.yellow, tonumber('0x' .. c))
     elseif i == 8 then
-      monitor.setPaletteColor(colors.gray, tonumber('0x' .. c))
+      monitor.setPaletteColor(colors.lime, tonumber('0x' .. c))
     elseif i == 9 then
-      monitor.setPaletteColor(colors.lightGray, tonumber('0x' .. c))
+      monitor.setPaletteColor(colors.pink, tonumber('0x' .. c))
     elseif i == 10 then
-      monitor.setPaletteColor(colors.cyan, tonumber('0x' .. c))
+      monitor.setPaletteColor(colors.gray, tonumber('0x' .. c))
     elseif i == 11 then
-      monitor.setPaletteColor(colors.purple, tonumber('0x' .. c))
+      monitor.setPaletteColor(colors.lightGray, tonumber('0x' .. c))
     elseif i == 12 then
-      monitor.setPaletteColor(colors.blue, tonumber('0x' .. c))
+      monitor.setPaletteColor(colors.cyan, tonumber('0x' .. c))
     elseif i == 13 then
-      monitor.setPaletteColor(colors.brown, tonumber('0x' .. c))
+      monitor.setPaletteColor(colors.purple, tonumber('0x' .. c))
     elseif i == 14 then
-      monitor.setPaletteColor(colors.green, tonumber('0x' .. c))
+      monitor.setPaletteColor(colors.blue, tonumber('0x' .. c))
     elseif i == 15 then
-      monitor.setPaletteColor(colors.red, tonumber('0x' .. c))
+      monitor.setPaletteColor(colors.brown, tonumber('0x' .. c))
     elseif i == 16 then
+      monitor.setPaletteColor(colors.green, tonumber('0x' .. c))
+    elseif i == 17 then
+      monitor.setPaletteColor(colors.red, tonumber('0x' .. c))
+    elseif i == 18 then
       monitor.setPaletteColor(colors.black, tonumber('0x' .. c))
     end
     i = i + 1
@@ -77,20 +80,18 @@ local function renderFrame(frame)
 end
 
 local function playVideo()
-  if monitor == nil or Stream == nil then return end
-  if Colors ~= nil then applyPalette() end
+  if monitor == nil or Video == nil then return end
+  applyPalette()
   monitor.setTextScale(0.5)
-  local size = { monitor.getSize() }
-  local width_2 = size[1] / 2
   local frame = {}
   local i_byte = 1
   local i_frame = 0
   local start = os.epoch()
-  for _ = 1, #Stream do
-    local line = Stream:sub(i_byte, i_byte + width_2 - 1):gsub('.', function(c) return lut[c:byte()] end)
-    i_byte = i_byte + width_2
-    frame[#frame + 1] = line
-    if #frame == size[2] then
+  for line in Video do
+    local blit = line:gsub('.', function(c) return lut[c:byte()] end)
+    i_byte = i_byte + Width_2
+    frame[#frame + 1] = blit
+    if #frame == Height then
       renderFrame(frame)
       local expectedFrame = (os.epoch() - start) * 20
       if expectedFrame < i_frame * msps then sleep(0.05) end
