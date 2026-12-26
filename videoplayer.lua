@@ -3,21 +3,32 @@ local dfpwm = require 'cc.audio.dfpwm'
 local decoder = dfpwm.make_decoder()
 local monitor = peripheral.find 'monitor'
 local speaker = peripheral.find 'speaker'
-local videoFile = 'video.blit'
-local audioFile = 'audio.dfpwm'
-local colorFile = 'palette.color'
-if fs.exists(audioFile) then Audio = io.lines(audioFile, 16 * 1024) end
-if fs.exists(colorFile) then
-  local file = fs.open(colorFile, 'r')
-  Width = tonumber(file.readLine())
+local videoFile = ...
+if videoFile == nil then error 'No file argument!' end
+if fs.exists(videoFile) then
+  Video = io.open(videoFile, 'rb')
+  local header = Video:read(55)
+  local sig = header:byte(1) * 256 + header:byte(2)
+  if sig ~= 0x63dd then error 'Incompatible file!' end
+  Width = header:byte(3)
   Width_2 = Width / 2
-  Height = tonumber(file.readLine())
-  file.close()
-  Colors = io.lines(colorFile)
-  if fs.exists(videoFile) then Video = io.lines(videoFile, Width_2) end
+  Height = header:byte(4)
+  Colors = {}
+  for i = 1, 16 do
+    local r = header:byte(2 + i * 3)
+    local g = header:byte(3 + i * 3)
+    local b = header:byte(4 + i * 3)
+    Colors[#Colors + 1] = r * 65536 + g * 256 + b
+  end
+  Framepairs = header:byte(53) * 65536 + header:byte(54) * 256 + header:byte(55)
+  Framesize = Width * Height
+  Audio = io.open(videoFile, 'rb')
+  Audio:seek('set', 55 + Framepairs * Framesize)
+else
+  error 'File does not exist!'
 end
 
--- testing how long one second is in Minecraft ms
+-- measuring ms per second
 local msps = os.epoch()
 sleep(1)
 msps = os.epoch() - msps
@@ -33,43 +44,24 @@ end
 
 -- functions
 local function applyPalette()
-  local i = 1
-  for c in Colors do
-    if i == 3 then
-      monitor.setPaletteColor(colors.white, tonumber('0x' .. c))
-    elseif i == 4 then
-      monitor.setPaletteColor(colors.orange, tonumber('0x' .. c))
-    elseif i == 5 then
-      monitor.setPaletteColor(colors.magenta, tonumber('0x' .. c))
-    elseif i == 6 then
-      monitor.setPaletteColor(colors.lightBlue, tonumber('0x' .. c))
-    elseif i == 7 then
-      monitor.setPaletteColor(colors.yellow, tonumber('0x' .. c))
-    elseif i == 8 then
-      monitor.setPaletteColor(colors.lime, tonumber('0x' .. c))
-    elseif i == 9 then
-      monitor.setPaletteColor(colors.pink, tonumber('0x' .. c))
-    elseif i == 10 then
-      monitor.setPaletteColor(colors.gray, tonumber('0x' .. c))
-    elseif i == 11 then
-      monitor.setPaletteColor(colors.lightGray, tonumber('0x' .. c))
-    elseif i == 12 then
-      monitor.setPaletteColor(colors.cyan, tonumber('0x' .. c))
-    elseif i == 13 then
-      monitor.setPaletteColor(colors.purple, tonumber('0x' .. c))
-    elseif i == 14 then
-      monitor.setPaletteColor(colors.blue, tonumber('0x' .. c))
-    elseif i == 15 then
-      monitor.setPaletteColor(colors.brown, tonumber('0x' .. c))
-    elseif i == 16 then
-      monitor.setPaletteColor(colors.green, tonumber('0x' .. c))
-    elseif i == 17 then
-      monitor.setPaletteColor(colors.red, tonumber('0x' .. c))
-    elseif i == 18 then
-      monitor.setPaletteColor(colors.black, tonumber('0x' .. c))
-    end
-    i = i + 1
+  for i = 1, 16 do
+    monitor.setPaletteColor(2 ^ (i - 1), Colors[i])
   end
+end
+
+local function loadFramepair(framepair)
+  local frame = {}
+  local loaded = {}
+  for i = 1, Height * 2 do
+    local line = framepair:sub(1 + Width_2 * (i - 1), Width_2 * i)
+    local blit = line:gsub('.', function(a) return lut[a:byte()] end)
+    frame[#frame + 1] = blit
+    if #frame == Height then
+      loaded[#loaded + 1] = frame
+      frame = {}
+    end
+  end
+  return loaded
 end
 
 local function renderFrame(frame)
@@ -80,36 +72,28 @@ local function renderFrame(frame)
 end
 
 local function playVideo()
-  if monitor == nil or Video == nil then return end
   applyPalette()
   monitor.setTextScale(0.5)
-  local frame = {}
-  local i_byte = 1
-  local i_frame = 0
   local start = os.epoch()
-  for line in Video do
-    local blit = line:gsub('.', function(c) return lut[c:byte()] end)
-    i_byte = i_byte + Width_2
-    frame[#frame + 1] = blit
-    if #frame == Height then
-      renderFrame(frame)
-      local expectedFrame = (os.epoch() - start) * 20
-      if expectedFrame < i_frame * msps then sleep(0.05) end
-      i_frame = i_frame + 1
-      monitor.clear()
-      frame = {}
+  for i = 1, Framepairs do
+    local framepair = Video:read(Framesize)
+    local loaded = loadFramepair(framepair)
+    for j = 1, 2 do
+      renderFrame(loaded[j])
+      local expectedFrame = (os.epoch() - start) * 10
+      if expectedFrame < i * msps then sleep(0.05) end
     end
   end
 end
 
 local function playAudio()
-  if speaker == nil or Audio == nil then return end
-  for chunk in Audio do
+  repeat
+    local chunk = Audio:read(1024)
     local buffer = decoder(chunk)
     while not speaker.playAudio(buffer) do
       os.pullEvent 'speaker_audio_empty'
     end
-  end
+  until chunk == nil
 end
 
 -- main
