@@ -2,16 +2,17 @@
 set -e
 width=164
 height=81
+fps=60
 video=$1
 cwd=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}" )" && pwd)
 if (( width % 2 == 1 )); then
   echo "Width must be even!"
   exit
-elif (( width > 255 || height > 255 )); then
-  echo "Width and height cannot exceed 255!"
+elif (( width > 255 || height > 255 || fps > 255 )); then
+  echo "Width, height, and fps cannot exceed 255!"
   exit
-elif (( width < 0 || height < 0 )); then
-  echo "Width and height cannot be negative!"
+elif (( width < 0 || height < 0 || fps < 0 )); then
+  echo "Width, height, and fps cannot be negative!"
 fi
 mkdir -p $cwd/temp
 if [ ! -f $video ]; then
@@ -19,10 +20,10 @@ if [ ! -f $video ]; then
   video=$cwd/temp/video.webm
 fi
 ffmpeg -i $video -vf \
-  "fps=20,scale=$width:$height:scaler=bilinear,palettegen=max_colors=16:reserve_transparent=0" \
+  "fps=$fps,scale=$width:$height:scaler=bilinear,palettegen=max_colors=16:reserve_transparent=0" \
   $cwd/temp/palette.png -y
 ffmpeg -i $video -i $cwd/temp/palette.png -filter_complex \
-  "[0:v]fps=20,scale=$width:$height:scaler=bilinear[scaled]; \
+  "[0:v]fps=$fps,scale=$width:$height:scaler=bilinear[scaled]; \
   [scaled][1:v]paletteuse=dither=bayer:bayer_scale=5[out]" \
   -map "[out]" -f rawvideo -pix_fmt rgb24 $cwd/temp/video.rgb -y
 filesize=$(stat -c%s $cwd/temp/video.rgb)
@@ -34,6 +35,7 @@ mkdir -p $cwd/output
 printf '%b' '\x63\xdd' > $cwd/output/video.bv2
 printf '%b' "\x$(printf '%02x' $width)" >> $cwd/output/video.bv2
 printf '%b' "\x$(printf '%02x' $height)" >> $cwd/output/video.bv2
+printf '%b' "\x$(printf '%02x' $fps)" >> $cwd/output/video.bv2
 mapfile -t c < <(magick $cwd/temp/palette.png -depth 8 txt:- | grep -oE '[A-Fa-f0-9]{6}' | head -16)
 for color in ${c[@]}; do
   printf '%b' "\x${color:0:2}"
