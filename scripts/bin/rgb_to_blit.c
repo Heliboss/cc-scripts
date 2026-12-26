@@ -1,31 +1,32 @@
 #include <stdio.h>
 #include <stdint.h>
-#define COLOR(a, b, c) (((uint32_t)(a) << 16) | ((uint32_t)(b) << 8) | (uint32_t)(c))
+#define COLOR(r, g, b) (((uint32_t)(r) << 16) | ((uint32_t)(g) << 8) | (uint32_t)(b))
 int main(void) {
   static unsigned char lut[1 << 24] = {0};
-  FILE *p = fopen("output/palette.color", "r");
-  char line[8];
-  int j = 0;
-  fgets(line, sizeof(line), p);
-  fgets(line, sizeof(line), p);
-  while (fgets(line, sizeof(line), p) != NULL) {
+  FILE *p = fopen("output/video.bv2", "rb");
+  fgetc(p);
+  fgetc(p);
+  fgetc(p);
+  fgetc(p);
+  for (int i = 0; i < 16; i++) {
     unsigned int r, g, b;
-    sscanf(line, "%2x%2x%2x", &r, &g, &b);
-    lut[COLOR(r, g, b)] = (unsigned char) j++;
+    r = fgetc(p);
+    g = fgetc(p);
+    b = fgetc(p);
+    lut[COLOR(r, g, b)] = (unsigned char) i;
   }
   fclose(p);
   FILE *v = fopen("temp/video.rgb", "rb");
-  FILE *o = fopen("output/video.blit", "wb");
-  int a, b, c;
+  FILE *o = fopen("output/video.bv2", "ab");
+  unsigned int r, g, b;
   int d = -1;
-  int i = 0;
-  while ((a = fgetc(v)) != EOF) {
+  while ((r = fgetc(v)) != EOF) {
+    g = fgetc(v);
     b = fgetc(v);
-    c = fgetc(v);
     if (d == -1) {
-      d = lut[COLOR(a, b, c)];
+      d = lut[COLOR(r, g, b)];
     } else {
-      fputc((d << 4) | lut[COLOR(a, b, c)], o);
+      fputc((d << 4) | lut[COLOR(r, g, b)], o);
       d = -1;
     }
   }

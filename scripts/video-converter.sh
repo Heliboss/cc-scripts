@@ -7,26 +7,44 @@ cwd=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}" )" && pwd)
 if (( width % 2 == 1 )); then
   echo "Width must be even!"
   exit
+elif (( width > 255 || height > 255 )); then
+  echo "Width and height cannot exceed 255!"
+  exit
+elif (( width < 0 || height < 0 )); then
+  echo "Width and height cannot be negative!"
 fi
 mkdir -p $cwd/temp
 if [ ! -f $video ]; then
-  yt-dlp $video -t mkv -o $cwd/temp/video.mkv
-  video=$cwd/temp/video.mkv
+  yt-dlp $video -o $cwd/temp/video
+  video=$cwd/temp/video.webm
 fi
 ffmpeg -i $video -vf \
-  "fps=20,scale=$width:$height:flags=lanczos,palettegen=max_colors=16:reserve_transparent=0" \
+  "fps=20,scale=$width:$height:scaler=bilinear,palettegen=max_colors=16:reserve_transparent=0" \
   $cwd/temp/palette.png -y
 ffmpeg -i $video -i $cwd/temp/palette.png -filter_complex \
-  "[0:v]fps=20,scale=$width:$height:flags=lanczos[scaled]; \
-  [scaled][1:v]paletteuse=dither=bayer:bayer_scale=3[out]" -y \
-  -map "[out]" -f rawvideo -pix_fmt rgb24 $cwd/temp/video.rgb
+  "[0:v]fps=20,scale=$width:$height:scaler=bilinear[scaled]; \
+  [scaled][1:v]paletteuse=dither=bayer:bayer_scale=5[out]" \
+  -map "[out]" -f rawvideo -pix_fmt rgb24 $cwd/temp/video.rgb -y
+filesize=$(stat -c%s $cwd/temp/video.rgb)
+framesize=$(( width * height * 3 ))
+if (( filesize / framesize % 2 != 0 )); then
+  truncate -s $(( filesize -= framesize )) $cwd/temp/video.rgb
+fi
 mkdir -p $cwd/output
-ffmpeg -i $video -vn -ac 1 -c:a dfpwm $cwd/output/audio.dfpwm -ar 48k -y
-echo $width > $cwd/output/palette.color
-echo $height >> $cwd/output/palette.color
+printf '%b' '\x63\xdd' > $cwd/output/video.bv2
+printf '%b' "\x$(printf '%02x' $width)" >> $cwd/output/video.bv2
+printf '%b' "\x$(printf '%02x' $height)" >> $cwd/output/video.bv2
 mapfile -t c < <(magick $cwd/temp/palette.png -depth 8 txt:- | grep -oE '[A-Fa-f0-9]{6}' | head -16)
 for color in ${c[@]}; do
-  echo $color
-done >> $cwd/output/palette.color
+  printf '%b' "\x${color:0:2}"
+  printf '%b' "\x${color:2:2}"
+  printf '%b' "\x${color:4:2}"
+done >> $cwd/output/video.bv2
+vsize=$(( filesize / (2 * framesize) ))
+printf '%b' $(printf '\\x%02x\\x%02x\\x%02x' \
+  $((vsize >> 16 & 255)) \
+  $((vsize >> 8 & 255)) \
+  $((vsize & 255))) >> $cwd/output/video.bv2
 ./bin/rgb_to_blit
+ffmpeg -i $video -vn -ac 1 -c:a dfpwm -ar 48k -f dfpwm -y - >> $cwd/output/video.bv2
 rm -r $cwd/temp
