@@ -88,13 +88,14 @@ local function playVideo()
 end
 
 local function playAudio()
-  repeat
-    local chunk = Audio:read(1024)
+  local chunk = ''
+  while chunk ~= nil do
+    chunk = Audio:read(1024)
     local buffer = decoder(chunk)
     while not speaker.playAudio(buffer) do
       os.pullEvent 'speaker_audio_empty'
     end
-  until chunk == nil
+  end
 end
 
 -- main
