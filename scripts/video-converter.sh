@@ -2,7 +2,7 @@
 set -e
 width=164
 height=81
-fps=60
+fps=20
 video=$1
 cwd=$(cd -- "$(dirname -- "${BASH_SOURCE[0]}" )" && pwd)
 if (( width % 2 == 1 )); then
@@ -20,7 +20,7 @@ if [ ! -f $video ]; then
   video=$cwd/temp/video.webm
 fi
 ffmpeg -i $video -vf \
-  "fps=$fps,scale=$width:$height:scaler=bilinear,palettegen=max_colors=16:reserve_transparent=0" \
+  "fps=10,scale=82:-1:scaler=bilinear,palettegen=max_colors=16:reserve_transparent=0" \
   $cwd/temp/palette.png -y
 ffmpeg -i $video -i $cwd/temp/palette.png -filter_complex \
   "[0:v]fps=$fps,scale=$width:$height:scaler=bilinear[scaled]; \
