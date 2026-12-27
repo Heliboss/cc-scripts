@@ -7,24 +7,24 @@ local videoFile = ...
 if videoFile == nil then error 'No file argument!' end
 if fs.exists(videoFile) then
   Video = io.open(videoFile, 'rb')
-  local header = Video:read(56)
-  local sig = header:byte(1) * 256 + header:byte(2)
-  if sig ~= 0x63dd then error 'Incompatible file!' end
-  Width = header:byte(3)
+  local header = Video:read(59)
+  local sig = header:byte(1) * 65536 + header:byte(2) * 256 + header:byte(3)
+  if sig ~= 0x627632 then error 'Incompatible file!' end
+  Width = header:byte(4) * 256 + header:byte(5)
   Width_2 = Width / 2
-  Height = header:byte(4)
-  Fps_2 = header:byte(5) / 2
+  Height = header:byte(6) * 256 + header:byte(7)
+  Fps_2 = header:byte(8) / 2
   Colors = {}
   for i = 1, 16 do
-    local r = header:byte(3 + i * 3)
-    local g = header:byte(4 + i * 3)
-    local b = header:byte(5 + i * 3)
+    local r = header:byte(6 + i * 3)
+    local g = header:byte(7 + i * 3)
+    local b = header:byte(8 + i * 3)
     Colors[#Colors + 1] = r * 65536 + g * 256 + b
   end
-  Framepairs = header:byte(54) * 65536 + header:byte(55) * 256 + header:byte(56)
+  Framepairs = header:byte(57) * 65536 + header:byte(58) * 256 + header:byte(59)
   Framesize = Width * Height
   Audio = io.open(videoFile, 'rb')
-  Audio:seek('set', 56 + Framepairs * Framesize)
+  Audio:seek('set', 59 + Framepairs * Framesize)
 else
   error 'File does not exist!'
 end
