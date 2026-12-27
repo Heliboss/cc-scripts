@@ -12,7 +12,7 @@ int main(void) {
   fgetc(p);
   fgetc(p);
   fgetc(p);
-  for (int i = 0; i < 16; i++) {
+  for (unsigned int i = 0; i < 16; i++) {
     unsigned int r, g, b;
     r = fgetc(p);
     g = fgetc(p);
@@ -23,15 +23,15 @@ int main(void) {
   FILE *v = fopen("temp/video.rgb", "rb");
   FILE *o = fopen("output/video.bv2", "ab");
   unsigned int r, g, b;
-  int d = -1;
+  unsigned int d = 256;
   while ((r = fgetc(v)) != EOF) {
     g = fgetc(v);
     b = fgetc(v);
-    if (d == -1) {
+    if (d == 256) {
       d = lut[COLOR(r, g, b)];
     } else {
       fputc((d << 4) | lut[COLOR(r, g, b)], o);
-      d = -1;
+      d = 256;
     }
   }
   fclose(v);
