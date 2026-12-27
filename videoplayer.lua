@@ -50,6 +50,15 @@ local function applyPalette()
   end
 end
 
+local function decodeDelta(previous, current)
+  if previous == nil then return current end
+  local decoded = {}
+  for i = 1, Framesize do
+    decoded[i] = string.char(bit.band(previous:byte(i) + current:byte(i), 0xFF))
+  end
+  return table.concat(decoded)
+end
+
 local function loadFramepair(framepair)
   local frame = {}
   local loaded = {}
@@ -75,10 +84,13 @@ end
 local function playVideo()
   applyPalette()
   monitor.setTextScale(0.5)
+  local previous
   local start = os.epoch()
   for i = 1, Framepairs do
-    local framepair = Video:read(Framesize)
-    local loaded = loadFramepair(framepair)
+    local current = Video:read(Framesize)
+    local delta = decodeDelta(previous, current)
+    previous = delta
+    local loaded = loadFramepair(delta)
     for j = 1, 2 do
       renderFrame(loaded[j])
       local expectedFrame = (os.epoch() - start) * Fps_2
