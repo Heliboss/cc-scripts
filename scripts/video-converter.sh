@@ -19,13 +19,14 @@ if [ ! -f $video ]; then
   yt-dlp $video -o $cwd/temp/video
   video=$cwd/temp/video.webm
 fi
-ffmpeg -i $video -vf \
-  "fps=10,scale=82:-1:scaler=bilinear,palettegen=max_colors=16:reserve_transparent=0" \
-  $cwd/temp/palette.png -y
-ffmpeg -i $video -i $cwd/temp/palette.png -filter_complex \
-  "[0:v]fps=$fps,scale=$width:$height:scaler=bilinear[scaled]; \
-  [scaled][1:v]paletteuse=dither=bayer:bayer_scale=5[out]" \
-  -map "[out]" -f rawvideo -pix_fmt rgb24 $cwd/temp/video.rgb -y
+ffmpeg -i $video -filter_complex \
+  "[0:v]split[a][b]; \
+  [a]fps=10,scale=82:40:scaler=lanczos,palettegen=max_colors=16:reserve_transparent=0[pgen]; \
+  [pgen]split[puse][pout]; \
+  [b]fps=$fps,scale=$width:$height:scaler=lanczos[scaled]; \
+  [scaled][puse]paletteuse=dither=bayer:bayer_scale=5[out]" \
+  -map "[pout]" -update 1 -frames:v 1 $cwd/temp/palette.png \
+  -map "[out]" -f rawvideo -pix_fmt rgb24 -y $cwd/temp/video.rgb
 filesize=$(stat -c%s $cwd/temp/video.rgb)
 framesize=$(( width * height * 3 ))
 if (( filesize / framesize % 2 != 0 )); then
