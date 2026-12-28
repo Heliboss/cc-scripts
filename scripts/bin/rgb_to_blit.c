@@ -4,7 +4,7 @@
 #define BYTE2(a, b) (((uint32_t)(a) << 8) | (uint32_t)(b))
 #define COLOR(r, g, b) (((uint32_t)(r) << 16) | ((uint32_t)(g) << 8) | (uint32_t)(b))
 int main(void) {
-  static unsigned char lut[1 << 24] = {0};
+  static unsigned char lut[1 << 24];
   FILE *p = fopen("output/video.bv2", "rb");
   fgetc(p);
   fgetc(p);
@@ -13,7 +13,7 @@ int main(void) {
   unsigned int width = BYTE2(w, fgetc(p));
   unsigned int h = fgetc(p);
   unsigned int height = BYTE2(h, fgetc(p));
-  unsigned int framesize = width * height;
+  unsigned int framesize = width * height / 2;
   fgetc(p);
   for (unsigned int i = 0; i < 16; i++) {
     unsigned int r, g, b;
