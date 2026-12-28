@@ -10,10 +10,9 @@ if fs.exists(videoFile) then
   local header = Video:read(60)
   local sig = header:byte(1) * 65536 + header:byte(2) * 256 + header:byte(3)
   if sig ~= 0x627632 then error 'Incompatible file!' end
-  Width = header:byte(4) * 256 + header:byte(5)
-  Width_2 = Width / 2
+  Width_2 = header:byte(4) * 256 + header:byte(5) / 2
   Height = header:byte(6) * 256 + header:byte(7)
-  Framesize = Width * Height / 2
+  Framesize = Width_2 * Height
   Fps_2 = header:byte(8) / 2
   Colors = {}
   for i = 1, 16 do
@@ -44,6 +43,12 @@ for i = 0, 255 do
   lut[i] = hex:sub(high, high) .. hex:sub(low, low)
 end
 
+-- lookup table for turning numbers to bytes
+local toByte = {}
+for i = 0, 255 do
+  toByte[i] = string.char(i)
+end
+
 -- functions
 local function applyPalette()
   for i = 1, 16 do
@@ -55,7 +60,7 @@ local function decodeDelta(previous, current)
   if previous == nil then return current end
   local decoded = {}
   for i = 1, Framesize do
-    decoded[i] = string.char(bit.band(previous:byte(i) + current:byte(i), 0xFF))
+    decoded[i] = toByte[bit.band(previous:byte(i) + current:byte(i), 0xFF)]
   end
   return table.concat(decoded)
 end
