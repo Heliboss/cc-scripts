@@ -12,7 +12,7 @@ Plays any video in the `bv2` file format. Convert videos to this format using `s
 
 ### Blit Video file format
 
-A `bv2` file consists of a header, video data, and audio data. For video data, every byte holds two pixels/blits, each hexadecimal digit corresponding to one of 16 colors. The converter may drop the last frame to make the video divisible by the size of two frames. Audio data uses `dfpwm`, an audio codec which the mod ships a decoding/encoding library for.
+A `bv2` file consists of a header, video data, and audio data. For video data, every byte holds two pixels/blits, each hexadecimal digit corresponding to one of 16 colors. Audio data uses `dfpwm`, an audio codec which the mod ships a decoding/encoding library for.
 
 #### Header
 
@@ -21,4 +21,4 @@ A `bv2` file consists of a header, video data, and audio data. For video data, e
 - `byte 6-7`: Video height
 - `byte 8`: Video FPS
 - `byte 9-56`: Color palette
-- `byte 56-59`: Total number of frame pairs in video data
+- `byte 56-60`: Size of audio data
