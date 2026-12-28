@@ -18,11 +18,6 @@ ffmpeg -i $video -filter_complex \
   [scaled][puse]paletteuse=dither=bayer:bayer_scale=5[out]" \
   -map "[pout]" -update 1 -frames:v 1 $cwd/temp/palette.png \
   -map "[out]" -f rawvideo -pix_fmt rgb24 -y $cwd/temp/video.rgb
-filesize=$(stat -c%s $cwd/temp/video.rgb)
-framesize=$(( width * height * 3 ))
-if (( filesize / framesize % 2 != 0 )); then
-  truncate -s $(( filesize -= framesize )) $cwd/temp/video.rgb
-fi
 mkdir -p $cwd/output
 printf '%b' '\x62\x76\x32' > $cwd/output/video.bv2
 printf '%b' $(printf '\\x%02x\\x%02x' \
@@ -38,11 +33,13 @@ for color in ${c[@]}; do
   printf '%b' "\x${color:2:2}"
   printf '%b' "\x${color:4:2}"
 done >> $cwd/output/video.bv2
-vsize=$(( filesize / (2 * framesize) ))
-printf '%b' $(printf '\\x%02x\\x%02x\\x%02x' \
-  $((vsize >> 16 & 255)) \
-  $((vsize >> 8 & 255)) \
-  $((vsize & 255))) >> $cwd/output/video.bv2
+ffmpeg -i $video -vn -ac 1 -c:a dfpwm -ar 48k -y $cwd/temp/audio.dfpwm
+asize=$(stat -c%s $cwd/temp/audio.dfpwm)
+printf '%b' $(printf '\\x%02x\\x%02x\\x%02x\\x%02x' \
+  $((asize >> 24 & 255)) \
+  $((asize >> 16 & 255)) \
+  $((asize >> 8 & 255)) \
+  $((asize & 255))) >> $cwd/output/video.bv2
 ./bin/rgb_to_blit
-ffmpeg -i $video -vn -ac 1 -c:a dfpwm -ar 48k -f dfpwm -y - >> $cwd/output/video.bv2
+cat $cwd/temp/audio.dfpwm >> $cwd/output/video.bv2
 rm -r $cwd/temp
