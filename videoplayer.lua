@@ -7,12 +7,13 @@ local videoFile = ...
 if videoFile == nil then error 'No file argument!' end
 if fs.exists(videoFile) then
   Video = io.open(videoFile, 'rb')
-  local header = Video:read(59)
+  local header = Video:read(60)
   local sig = header:byte(1) * 65536 + header:byte(2) * 256 + header:byte(3)
   if sig ~= 0x627632 then error 'Incompatible file!' end
   Width = header:byte(4) * 256 + header:byte(5)
   Width_2 = Width / 2
   Height = header:byte(6) * 256 + header:byte(7)
+  Framesize = Width * Height / 2
   Fps_2 = header:byte(8) / 2
   Colors = {}
   for i = 1, 16 do
@@ -21,10 +22,10 @@ if fs.exists(videoFile) then
     local b = header:byte(8 + i * 3)
     Colors[#Colors + 1] = r * 65536 + g * 256 + b
   end
-  Framepairs = header:byte(57) * 65536 + header:byte(58) * 256 + header:byte(59)
-  Framesize = Width * Height
+  Audiosize = header:byte(57) * 16777216 + header:byte(58) * 65536 + header:byte(59) * 256 + header:byte(60)
   Audio = io.open(videoFile, 'rb')
-  Audio:seek('set', 59 + Framepairs * Framesize)
+  Videosize = Audio:seek('end', -Audiosize) - 60
+  Frames = Videosize / Framesize
 else
   error 'File does not exist!'
 end
@@ -59,17 +60,12 @@ local function decodeDelta(previous, current)
   return table.concat(decoded)
 end
 
-local function loadFramepair(framepair)
-  local frame = {}
+local function loadFrame(frame)
   local loaded = {}
-  for i = 1, Height * 2 do
-    local line = framepair:sub(1 + Width_2 * (i - 1), Width_2 * i)
+  for i = 1, Height do
+    local line = frame:sub(1 + Width_2 * (i - 1), Width_2 * i)
     local blit = line:gsub('.', function(a) return lut[a:byte()] end)
-    frame[#frame + 1] = blit
-    if #frame == Height then
-      loaded[#loaded + 1] = frame
-      frame = {}
-    end
+    loaded[i] = blit
   end
   return loaded
 end
@@ -86,16 +82,14 @@ local function playVideo()
   monitor.setTextScale(0.5)
   local previous
   local start = os.epoch()
-  for i = 1, Framepairs do
+  for i = 1, Frames do
     local current = Video:read(Framesize)
     local delta = decodeDelta(previous, current)
+    local loaded = loadFrame(delta)
+    renderFrame(loaded)
+    local expectedFrame = (os.epoch() - start) * Fps_2
+    if expectedFrame < i * msps then sleep(0.05) end
     previous = delta
-    local loaded = loadFramepair(delta)
-    for j = 1, 2 do
-      renderFrame(loaded[j])
-      local expectedFrame = (os.epoch() - start) * Fps_2
-      if expectedFrame < i * msps then sleep(0.05) end
-    end
   end
 end
 
