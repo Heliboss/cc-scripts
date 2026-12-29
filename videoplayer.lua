@@ -13,7 +13,7 @@ if fs.exists(videoFile) then
   Width_2 = header:byte(4) * 256 + header:byte(5) / 2
   Height = header:byte(6) * 256 + header:byte(7)
   Framesize = Width_2 * Height
-  Fps_2 = header:byte(8) / 2
+  Fps = header:byte(8)
   Colors = {}
   for i = 1, 16 do
     local r = header:byte(6 + i * 3)
@@ -23,16 +23,10 @@ if fs.exists(videoFile) then
   end
   Audiosize = header:byte(57) * 16777216 + header:byte(58) * 65536 + header:byte(59) * 256 + header:byte(60)
   Audio = io.open(videoFile, 'rb')
-  Videosize = Audio:seek('end', -Audiosize) - 60
-  Frames = Videosize / Framesize
+  Audio:seek('end', -Audiosize)
 else
   error 'File does not exist!'
 end
-
--- measuring ms per second
-local msps = os.epoch()
-sleep(1)
-msps = os.epoch() - msps
 
 -- lookup table for stringifying hexadecimals
 local lut = {}
@@ -79,6 +73,7 @@ local function decodeRLE()
   local i = 1
   while i <= Framesize do
     local byte = Video:read(1):byte(1)
+    if byte == nil then return nil end
     local run = getRun(byte)
     if byte < 128 then
       local decompressed = Video:read(run)
@@ -123,30 +118,35 @@ local function renderFrame(frame)
   end
 end
 
+local audioBuffered = 0
 local function playVideo()
   applyPalette()
   monitor.setTextScale(0.5)
   local previous
-  local start = os.epoch()
-  for i = 1, Frames do
+  local i = 1
+  while true do
     local current = decodeRLE()
+    if current == nil then break end
     local delta = decodeDelta(previous, current)
     local loaded = loadFrame(delta)
     renderFrame(loaded)
-    local expectedFrame = (os.epoch() - start) * Fps_2
-    if expectedFrame < i * msps then sleep(0.05) end
+    local expectedFrame = (audioBuffered / 48000 - 0.5) * Fps
+    if expectedFrame < i then sleep(0.05) end
     previous = delta
+    i = i + 1
   end
 end
 
 local function playAudio()
   local chunk = ''
-  while chunk ~= nil do
+  while true do
     chunk = Audio:read(1024)
+    if chunk == nil then break end
     local buffer = decoder(chunk)
     while not speaker.playAudio(buffer) do
       os.pullEvent 'speaker_audio_empty'
     end
+    audioBuffered = audioBuffered + #buffer
   end
 end
 
