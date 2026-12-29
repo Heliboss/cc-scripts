@@ -129,7 +129,7 @@ local function playVideo()
     local delta = decodeDelta(previous, current)
     local loaded = loadFrame(delta)
     renderFrame(loaded)
-    local expectedFrame = (audioBuffered / 48000 - 0.5) * Fps
+    local expectedFrame = (audioBuffered / 48000 - 1.5) * Fps
     if expectedFrame < i then sleep(0.05) end
     previous = delta
     i = i + 1
@@ -139,7 +139,7 @@ end
 local function playAudio()
   local chunk = ''
   while true do
-    chunk = Audio:read(1024)
+    chunk = Audio:read(4 * 1024)
     if chunk == nil then break end
     local buffer = decoder(chunk)
     while not speaker.playAudio(buffer) do
