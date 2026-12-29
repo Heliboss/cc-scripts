@@ -56,6 +56,47 @@ local function applyPalette()
   end
 end
 
+local function getRun(byte)
+  local run
+  if byte == 127 or byte == 255 then
+    run = 126
+    repeat
+      byte = Video:read(1):byte(1)
+      run = run + byte
+    until byte ~= 255
+  else
+    if byte < 128 then
+      run = byte
+    else
+      run = byte - 128
+    end
+  end
+  return run
+end
+
+local function decodeRLE()
+  local frame = {}
+  local i = 1
+  while i <= Framesize do
+    local byte = Video:read(1):byte(1)
+    local run = getRun(byte)
+    if byte < 128 then
+      local decompressed = Video:read(run)
+      for j = 1, run do
+        frame[i] = toByte[decompressed:byte(j)]
+        i = i + 1
+      end
+    else
+      local decompressed = Video:read(1)
+      for _ = 1, run do
+        frame[i] = toByte[decompressed:byte(1)]
+        i = i + 1
+      end
+    end
+  end
+  return table.concat(frame)
+end
+
 local function decodeDelta(previous, current)
   if previous == nil then return current end
   local decoded = {}
@@ -88,7 +129,7 @@ local function playVideo()
   local previous
   local start = os.epoch()
   for i = 1, Frames do
-    local current = Video:read(Framesize)
+    local current = decodeRLE()
     local delta = decodeDelta(previous, current)
     local loaded = loadFrame(delta)
     renderFrame(loaded)
