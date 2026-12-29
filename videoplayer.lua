@@ -73,7 +73,6 @@ local function decodeRLE()
   local i = 1
   while i <= Framesize do
     local byte = Video:read(1):byte(1)
-    if byte == nil then return nil end
     local run = getRun(byte)
     if byte < 128 then
       local decompressed = Video:read(run)
@@ -119,14 +118,14 @@ local function renderFrame(frame)
 end
 
 local audioBuffered = 0
+local audioPlaying = true
 local function playVideo()
   applyPalette()
   monitor.setTextScale(0.5)
   local previous
   local i = 1
-  while true do
+  while audioPlaying do
     local current = decodeRLE()
-    if current == nil then break end
     local delta = decodeDelta(previous, current)
     local loaded = loadFrame(delta)
     renderFrame(loaded)
@@ -148,6 +147,7 @@ local function playAudio()
     end
     audioBuffered = audioBuffered + #buffer
   end
+  audioPlaying = false
 end
 
 -- main
