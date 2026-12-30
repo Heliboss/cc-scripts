@@ -117,35 +117,34 @@ local function renderFrame(frame)
   end
 end
 
-local audioBuffered = 0
 local audioPlaying = true
 local function playVideo()
   applyPalette()
   monitor.setTextScale(0.5)
   local previous
   local i = 1
+  local start = os.epoch()
   while audioPlaying do
     local current = decodeRLE()
     local delta = decodeDelta(previous, current)
     local loaded = loadFrame(delta)
     renderFrame(loaded)
-    local expectedFrame = (audioBuffered / 48000 - 0.5) * Fps
-    if expectedFrame < i then sleep(0.05) end
+    local expectedFrame = (os.epoch() - start) * Fps
+    if expectedFrame < i * 36000 then sleep(0.05) end
     previous = delta
     i = i + 1
   end
 end
 
 local function playAudio()
-  local chunk = ''
   while true do
-    chunk = Audio:read(1024)
+    local chunk = Audio:read(4 * 1024)
     if chunk == nil then break end
     local buffer = decoder(chunk)
     while not speaker.playAudio(buffer) do
       os.pullEvent 'speaker_audio_empty'
     end
-    audioBuffered = audioBuffered + #buffer
+    sleep(0.05)
   end
   audioPlaying = false
 end
